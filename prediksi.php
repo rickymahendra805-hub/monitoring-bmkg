@@ -688,7 +688,7 @@ footer a{color:var(--cyan)}
 
 </style>
 
-    <link rel="stylesheet" href="assets/css/topbar.css?v=4">
+    <link rel="stylesheet" href="assets/css/topbar.css?v=6">
 </head>
 
 <body>

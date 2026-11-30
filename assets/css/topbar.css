@@ -54,7 +54,18 @@
     object-fit: contain;
 }
 
+/* Reset margin sendiri: prediksi/gempa/city tidak punya universal reset seperti
+ * dashboard, jadi margin default <h2> dan <p>browser masuk ke sini dan
+ * menaikkan tinggi header (77px -> 109px). Dikunci agar tinggi topbar sama di
+ * semua halaman tanpa bergantung pada <style> halaman. */
+.brand > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
 .brand h2 {
+    margin: 0;
     font-family: 'Poppins', sans-serif;
     font-size: 19px;
     line-height: 1.3;
@@ -62,7 +73,7 @@
 }
 
 .brand p {
-    margin-top: 3px;
+    margin: 3px 0 0;
     color: var(--muted, #5c748c);
     font-size: 10px;
     letter-spacing: 1.4px;
@@ -109,8 +120,12 @@
     border-color: rgba(37,140,255,.19);
 }
 
-.nav-link.active {
-    box-shadow: inset 0 -2px var(--blue, #258cff);
+/* Indikator aktif harus sama baik untuk link biasa (Dasbor) maupun orang tua
+ * dropdown (Produk BMKG, Atmosfer, Lainnya). Warna dipatok ke nilai dashboard
+ * supaya halaman tanpa --blue tidak berubah jadi biru muda. */
+.nav-link.active,
+.nav-dropdown.aktif summary {
+    box-shadow: inset 0 -2px #0f61bd;
 }
 
 .nav-dropdown {

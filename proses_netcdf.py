@@ -327,16 +327,102 @@ def daftar_lead(da, tanggal_init):
 # sebagian kecil kanvas - Papua dan Australia terlihat pipih.
 LEBAR_PETA = 11.0
 MARJIN_ATAS = 0.95
-MARJIN_BAWAH = 0.70
-MARJIN_KIRI = 0.80
+MARJIN_BAWAH = 0.85
+MARJIN_KIRI = 0.90
 LEBAR_COLORBAR = 0.32
-JARAK_COLORBAR = 0.30
+JARAK_COLORBAR = 0.46
 
 # Colorbar dibuat lebih pendek dari peta dan diberi jarak, agar tidak
 # menempel ke label sumbu kanan.
 RASIO_COLORBAR = 0.72
 
 DPI_PETA = 150
+
+# ---------- UKURAN HURUF TULISAN KECIL ----------
+# Angka sumbu, colorbar, legenda, dan catatan kaki dulu 7.5-9 pt. Karena
+# gambar diperkecil browser ke lebar kartu, huruf sekecil itu hilang: panel
+# dunia (2928 px) menyusut hampir 3 kali sehingga catatan kakinya cuma 4 px.
+# Jadi ukuran dibuat proporsional terhadap lebar figur: makin lebar kanvas,
+# makin besar hurufnya, supaya saat tampil di layar semuanya sama terbaca.
+# Basis di bawah dipakai pada kanvas referensi 14 inci. Kanvas yang lebih lebar
+# (panel dunia 20 inci) menyusut lebih kuat di browser, jadi hurufnya boleh
+# membesar sampai 1,55 kali; ruang legenda sudah disiapkan 2,75 inci.
+REFERENSI_LEBAR_KANVAS = 14.0
+BATAS_FAKTOR_HURUF = (0.85, 1.55)
+
+UKURAN_TIK_SUMBU = 10.5
+UKURAN_LABEL_SUMBU = 11.5
+UKURAN_TIK_COLORBAR = 10.5
+UKURAN_LABEL_COLORBAR = 11.5
+UKURAN_LEGENDA = 11.5
+UKURAN_JUDUL_LEGENDA = 11.5
+UKURAN_JUDUL_PANEL = 10.5
+UKURAN_CATATAN = 10.5
+UKURAN_WAKTU = 10.5
+
+# Panjang maksimal satu baris catatan kaki panel (perkiraan jumlah karakter).
+PEMISAH_CATATAN = "   |   "
+
+
+def huruf(basis, lebar_kanvas):
+    """Skala ukuran huruf agar keterbacaan sama di semua mode render."""
+    if not lebar_kanvas:
+        return basis
+    bawah, atas = BATAS_FAKTOR_HURUF
+    faktor = max(bawah, min(atas, lebar_kanvas / REFERENSI_LEBAR_KANVAS))
+    return round(basis * faktor, 1)
+
+
+def susun_catatan(fig, subjudul, font, batas_lebar):
+    """
+    Bagi catatan kaki jadi baris yang utuh dan seimbang.
+
+    textwrap.fill memperkirakan panjang dari jumlah karakter, sehingga
+    kalimat bisa terbelah di tengah ("Semua panel adalah" / "prakiraan CFS")
+    dan ujung kanan tiap baris berbeda. Di sini potongan hanya boleh jatuh
+    di antara keterangan dan lebar tiap usulan baris diukur dari huruf
+    aslinya, lalu dipilih susunan berjajar paling sedikit yang selisih
+    panjangnya paling kecil.
+    """
+    keterangan = [t.strip() for t in subjudul.split(PEMISAH_CATATAN) if t.strip()]
+
+    if len(keterangan) < 2:
+        return subjudul
+
+    renderer = fig.canvas.get_renderer()
+    timbang = {}
+
+    def lebar(baris):
+        kunci = tuple(baris)
+        if kunci not in timbang:
+            teks = fig.text(0.0, 0.0, PEMISAH_CATATAN.join(baris), fontsize=font)
+            timbang[kunci] = teks.get_window_extent(renderer).width
+            teks.remove()
+        return timbang[kunci]
+
+    def usulan(baris):
+        if len(baris) == 1:
+            yield [baris]
+            return
+        yield [baris]
+        for potong in range(1, len(baris)):
+            for sisa in usulan(baris[potong:]):
+                yield [baris[:potong]] + sisa
+
+    terbaik = None
+
+    for usul in usulan(keterangan):
+        ukuran = [lebar(b) for b in usul]
+        if max(ukuran) > batas_lebar:
+            continue
+        skor = (len(usul), round(max(ukuran) - min(ukuran)))
+        if terbaik is None or skor < terbaik[0]:
+            terbaik = (skor, usul)
+
+    if terbaik is None:
+        return "\n".join(keterangan)
+
+    return "\n".join(PEMISAH_CATATAN.join(b) for b in terbaik[1])
 
 
 def skala_warna(nilai, batas_kunci=None):
@@ -501,9 +587,9 @@ def render_peta(
             grid.top_labels = False
             grid.right_labels = False
 
-            ax.set_xlabel("Bujur (°BT)", fontsize=9)
-            ax.set_ylabel("Lintang (°LU)", fontsize=9)
-            ax.tick_params(labelsize=8)
+            ax.set_xlabel("Bujur (°BT)", fontsize=huruf(UKURAN_LABEL_SUMBU, lebar_figur))
+            ax.set_ylabel("Lintang (°LU)", fontsize=huruf(UKURAN_LABEL_SUMBU, lebar_figur))
+            ax.tick_params(labelsize=huruf(UKURAN_TIK_SUMBU, lebar_figur))
         else:
             ax = fig.add_axes(posisi_peta)
 
@@ -518,12 +604,12 @@ def render_peta(
             ax.set_xlim(float(np.nanmin(lon)), float(np.nanmax(lon)))
             ax.set_ylim(float(np.nanmin(lat)), float(np.nanmax(lat)))
 
-            ax.set_xlabel("Bujur (°BT)", fontsize=9)
-            ax.set_ylabel("Lintang (°LU)", fontsize=9)
+            ax.set_xlabel("Bujur (°BT)", fontsize=huruf(UKURAN_LABEL_SUMBU, lebar_figur))
+            ax.set_ylabel("Lintang (°LU)", fontsize=huruf(UKURAN_LABEL_SUMBU, lebar_figur))
             ax.grid(True, alpha=0.2, linestyle="--")
             ax.spines["top"].set_visible(False)
             ax.spines["right"].set_visible(False)
-            ax.tick_params(labelsize=8)
+            ax.tick_params(labelsize=huruf(UKURAN_TIK_SUMBU, lebar_figur))
 
         garis = []
 
@@ -560,9 +646,9 @@ def render_peta(
                 handles=garis,
                 loc="upper left",
                 bbox_to_anchor=(0.0, 1.0),
-                fontsize=8,
+                fontsize=huruf(UKURAN_LEGENDA, lebar_figur),
                 title="Kontur gelombang",
-                title_fontsize=8.5,
+                title_fontsize=huruf(UKURAN_JUDUL_LEGENDA, lebar_figur),
                 framealpha=0.9,
                 borderpad=0.4,
                 handlelength=2.4,
@@ -579,8 +665,8 @@ def render_peta(
         ])
 
         cbar = fig.colorbar(mesh, cax=cax)
-        cbar.ax.tick_params(labelsize=8)
-        cbar.set_label(unit, fontsize=9)
+        cbar.ax.tick_params(labelsize=huruf(UKURAN_TIK_COLORBAR, lebar_figur))
+        cbar.set_label(unit, fontsize=huruf(UKURAN_LABEL_COLORBAR, lebar_figur))
 
         ax.set_title(judul, fontsize=13, fontweight="bold", pad=8)
 
@@ -591,7 +677,7 @@ def render_peta(
                 subjudul,
                 ha="center",
                 va="bottom",
-                fontsize=10,
+                fontsize=huruf(UKURAN_CATATAN, lebar_figur),
                 color="#1f2933",
             )
 
@@ -1020,9 +1106,9 @@ def render_overlay(
             ax.spines["top"].set_visible(False)
             ax.spines["right"].set_visible(False)
 
-        ax.set_xlabel("Bujur (°BT)", fontsize=9)
-        ax.set_ylabel("Lintang (°LU)", fontsize=9)
-        ax.tick_params(labelsize=8)
+        ax.set_xlabel("Bujur (°BT)", fontsize=huruf(UKURAN_LABEL_SUMBU, lebar_figur))
+        ax.set_ylabel("Lintang (°LU)", fontsize=huruf(UKURAN_LABEL_SUMBU, lebar_figur))
+        ax.tick_params(labelsize=huruf(UKURAN_TIK_SUMBU, lebar_figur))
 
         tinggi_colorbar = tinggi_peta * RASIO_COLORBAR
 
@@ -1045,16 +1131,16 @@ def render_overlay(
         cbar.set_ticks(np.arange(
             kelas_bawah, kelas_atas + label_kelas / 2.0, label_kelas
         ))
-        cbar.ax.tick_params(labelsize=8)
-        cbar.set_label("OLR (W m-2)", fontsize=9)
+        cbar.ax.tick_params(labelsize=huruf(UKURAN_TIK_COLORBAR, lebar_figur))
+        cbar.set_label("OLR (W m-2)", fontsize=huruf(UKURAN_LABEL_COLORBAR, lebar_figur))
 
         legenda = ax.legend(
             handles=garis,
             loc="upper left",
             bbox_to_anchor=(0.0, 1.0),
-            fontsize=8,
+            fontsize=huruf(UKURAN_LEGENDA, lebar_figur),
             title="Keterangan garis",
-            title_fontsize=8.5,
+            title_fontsize=huruf(UKURAN_JUDUL_LEGENDA, lebar_figur),
             framealpha=0.9,
             borderpad=0.4,
             handlelength=2.4,
@@ -1070,7 +1156,7 @@ def render_overlay(
                 subjudul,
                 ha="center",
                 va="bottom",
-                fontsize=9.5,
+                fontsize=huruf(UKURAN_CATATAN, lebar_figur),
                 color="#1f2933",
             )
 
@@ -1244,14 +1330,14 @@ CELAH_X_PANEL = 0.55
 CELAH_Y_PANEL = 0.52
 MARJIN_KIRI_PANEL = 0.62
 MARJIN_ATAS_PANEL = 0.62
-LEBAR_LEGENDA_PANEL = 1.90
+LEBAR_LEGENDA_PANEL = 3.30
 
 # Ruang bawah dipakai bersama oleh colorbar (beserta angka dan label
-# satuan) dan satu baris keterangan, jadi harus cukup tinggi agar
+# satuan) serta tiga baris catatan kaki panel, jadi harus cukup tinggi agar
 # tidak saling menimpa.
-MARJIN_BAWAH_PANEL = 1.55
+MARJIN_BAWAH_PANEL = 2.60
 TINGGI_COLORBAR_PANEL = 0.28
-POSISI_COLORBAR_PANEL = 0.95
+POSISI_COLORBAR_PANEL = 1.95
 
 # Panel dirender untuk dua wilayah. Peta dunia 4,5 kali lebih lebar daripada
 # tingginya (360 x 80 derajat), jadi panelnya memakai lebar sendiri supaya
@@ -1490,10 +1576,10 @@ def render_panel(
                 if baris != jumlah_baris - 1:
                     ax.set_xticklabels([])
 
-            ax.tick_params(labelsize=7.5)
+            ax.tick_params(labelsize=huruf(UKURAN_TIK_SUMBU, lebar_figur))
             ax.set_title(
                 f"{tanggal_pendek(tanggal_fc)}  (lead +{lead} hari)",
-                fontsize=9,
+                fontsize=huruf(UKURAN_JUDUL_PANEL, lebar_figur),
                 loc="left",
                 pad=3,
             )
@@ -1506,11 +1592,11 @@ def render_panel(
                     (MARJIN_KIRI_PANEL + lebar_blok + 0.45) / lebar_figur,
                     (MARJIN_ATAS_PANEL + tinggi_blok * 0.62) / tinggi_figur,
                 ),
-                fontsize=8.5,
+                fontsize=huruf(UKURAN_LEGENDA, lebar_figur),
                 framealpha=0.92,
                 title="Kontur gelombang",
-                title_fontsize=8.5,
-                handlelength=2.2,
+                title_fontsize=huruf(UKURAN_JUDUL_LEGENDA, lebar_figur),
+                handlelength=1.5,
             )
 
         if mesh is not None:
@@ -1544,8 +1630,8 @@ def render_panel(
                     )
                 )
 
-            cbar.ax.tick_params(labelsize=8)
-            cbar.set_label(label_warna, fontsize=9)
+            cbar.ax.tick_params(labelsize=huruf(UKURAN_TIK_COLORBAR, lebar_figur))
+            cbar.set_label(label_warna, fontsize=huruf(UKURAN_LABEL_COLORBAR, lebar_figur))
 
         fig.text(
             (MARJIN_KIRI_PANEL + lebar_blok / 2.0) / lebar_figur,
@@ -1558,25 +1644,31 @@ def render_panel(
         )
 
         if subjudul:
+            # Catatan kaki ditaruh di tengah blok peta (bukan tengah figur) agar
+            # satu sumbu dengan judul, dan tidak menjulur ke bawah legenda.
+            pusat_blok = (MARJIN_KIRI_PANEL + lebar_blok / 2.0) / lebar_figur
+            font_catatan = huruf(UKURAN_CATATAN, lebar_figur)
+
             fig.text(
-                0.5,
+                pusat_blok,
                 0.024,
-                subjudul,
+                susun_catatan(fig, subjudul, font_catatan, lebar_blok * fig.dpi),
                 ha="center",
                 va="bottom",
-                fontsize=8.5,
+                fontsize=font_catatan,
                 color="#1f2933",
+                linespacing=1.35,
             )
 
             fig.text(
-                0.5,
+                pusat_blok,
                 0.006,
                 "Dibuat: "
                 + np.datetime_as_string(np.datetime64("now", "s"), unit="s")
                 + " UTC",
                 ha="center",
                 va="bottom",
-                fontsize=7.5,
+                fontsize=huruf(UKURAN_WAKTU, lebar_figur),
                 color="#4b5563",
             )
 
@@ -1821,7 +1913,7 @@ def save_timeseries(da, output_file, title, unit):
 
         tick = max(1, len(label) // 12)
         ax.set_xticks(range(0, len(label), tick))
-        ax.set_xticklabels(label[::tick], rotation=45, ha="right", fontsize=8)
+        ax.set_xticklabels(label[::tick], rotation=45, ha="right", fontsize=11)
 
         fig.tight_layout()
         fig.savefig(output_file, dpi=180, bbox_inches="tight")

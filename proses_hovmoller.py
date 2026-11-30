@@ -221,7 +221,7 @@ def gambar_peta_pita(ax, batas_bujur, lat_min, lat_max):
     ax.set_ylim(-30.0, 30.0)
     ax.set_xticks([])
     ax.set_yticks([])
-    ax.set_title("Posisi sabuk lintang", fontsize=7.5, pad=2)
+    ax.set_title("Posisi sabuk lintang", fontsize=10.5, pad=2)
 
     for tepi in ax.spines.values():
         tepi.set_color("#999999")
@@ -382,7 +382,7 @@ def render_hovmoller(
             # sumbu waktu dibalik, sehingga posisi dari bawah = 1 - fraksi indeks
             xy=(1.012, 1.0 - garis / jumlah_hari),
             xycoords="axes fraction",
-            fontsize=11,
+            fontsize=12.5,
             fontweight="bold",
             va="center",
             ha="left",
@@ -396,7 +396,7 @@ def render_hovmoller(
                 1.012,
                 teks,
                 transform=ax.get_xaxis_transform(),
-                fontsize=8,
+                fontsize=10.5,
                 color=WARNA_ID,
                 va="bottom",
                 ha="center",
@@ -411,9 +411,9 @@ def render_hovmoller(
     indeks_tik = indeks_y[::jarak_tik]
 
     ax.set_yticks(indeks_tik)
-    ax.set_yticklabels([waktu[i].strftime("%b-%d") for i in indeks_tik], fontsize=9)
+    ax.set_yticklabels([waktu[i].strftime("%b-%d") for i in indeks_tik], fontsize=11.5)
     ax.set_xticks(bujur_tik(batas_bujur))
-    ax.set_xticklabels([label_bujur(v) for v in bujur_tik(batas_bujur)], fontsize=10)
+    ax.set_xticklabels([label_bujur(v) for v in bujur_tik(batas_bujur)], fontsize=11.5)
     ax.grid(color="#bbbbbb", linewidth=0.4, alpha=0.5, zorder=1)
     ax.set_axisbelow(True)
 
@@ -436,7 +436,7 @@ def render_hovmoller(
         f"Forecast: {tanggal_indonesia(tanggal_mulai)} s.d. {tanggal_indonesia(waktu[-1])}  ·  "
         f"{wilayah}  ·  {jumlah_hari} hari",
         ha="center",
-        fontsize=9.5,
+        fontsize=12,
         color="#333333",
     )
 
@@ -449,12 +449,13 @@ def render_hovmoller(
     )
     cb.set_ticks(list(level[::2]))
     cb.outline.set_linewidth(0.6)
+    cb.ax.tick_params(labelsize=11)
 
     fig.text(
         0.735,
         0.100,
         f"{konfigurasi['nama_tampil']} anomali ({konfigurasi['unit']})",
-        fontsize=9.5,
+        fontsize=12,
         va="center",
         ha="left",
     )
@@ -462,7 +463,7 @@ def render_hovmoller(
     kotak = ax.legend(
         handles=legenda,
         loc="lower right",
-        fontsize=10,
+        fontsize=12,
         title=f"Kontur per {langkah_kontur:g} {konfigurasi['unit']}",
         framealpha=0.92,
     )
@@ -471,21 +472,27 @@ def render_hovmoller(
     ax_peta = fig.add_axes([0.830, 0.640, 0.150, 0.210])
     gambar_peta_pita(ax_peta, batas_bujur, *lat_pita)
 
+    # Sebelumya dua catatan ini ditarik bersebelahan (kiri dan kanan) sehingga
+    # setelah hurufnya dibesarkan keduanya bertumpuk di tengah. Sekarang
+    # ditumpuk dua baris, sama seperti catatan kaki panel InaWMS.
     fig.text(
-        0.075,
-        0.020,
+        0.5,
+        0.034,
         "Garis putus-putus = anomali negatif. Dihitung dari data CFS oleh "
         "proses_hovmoller.py; penanda siklon tropis tidak disertakan.",
-        fontsize=7.5,
+        fontsize=10.5,
         color="#555555",
+        ha="center",
+        va="bottom",
     )
     fig.text(
-        0.98,
-        0.020,
+        0.5,
+        0.010,
         f"Dibuat: {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC · BMKG Kemayoran",
-        fontsize=7.5,
+        fontsize=10,
         color="#555555",
-        ha="right",
+        ha="center",
+        va="bottom",
     )
 
     berkas_keluar.parent.mkdir(parents=True, exist_ok=True)
